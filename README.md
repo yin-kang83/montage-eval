@@ -22,7 +22,7 @@ Strategies:
 
 ```text
 last        tail truncation
-uniform     sequential prefix (historical code name: uniform)
+uniform     uniform sampling over the whole past (equal spacing; first and last included)
 event       fixed 4-message event density
 event_cov   event coverage
 bm25        query-aware lexical retrieval (oracle query caveat)
@@ -47,8 +47,10 @@ results/montage_results.json
 ```text
 1. The BM25 baseline uses a query term constructed from the target fact.
    It is an oracle query upper bound, not a realistic RAG gain.
-2. The probe metric is literal substring recall; it is a conservative lower bound.
-   A 30-item audit is in the paper, not in this repo.
+2. The probe metric tolerates compression: a fact counts as retained when a
+   15-character window of the probe has at least 12 characters present in the
+   memory (80% character overlap). It is a tolerant lower bound, not a strict
+   substring match. A 30-item audit is in the paper, not in this repo.
 3. The private archive is not released.
 4. This repo is a research artifact, not a production service.
 ```
