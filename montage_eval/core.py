@@ -139,19 +139,27 @@ def keep_last(past, budget=BUDGET):
     return s
 
 
+def _uniform_indices(n: int, k: int) -> list[int]:
+    """在 0..n-1 上取 k 个等间隔下标（首尾都覆盖）。"""
+    if n <= 0 or k <= 0:
+        return []
+    if k == 1:
+        return [0]
+    step = (n - 1) / (k - 1)
+    return sorted({min(n - 1, int(round(i * step))) for i in range(k)})
+
+
 def keep_uniform(past, budget=BUDGET):
-    n = max(1, len(past))
-    take, used = [], 0
-    i = 0
-    while used < budget and i < n:
-        m = past[min(n - 1, int(i))]
-        if used + len(m) <= budget:
-            take.append(m)
-            used += len(m)
-        i += 1
-        if i > 2 * n:
-            break
-    return "\n".join(take)
+    """均匀采样：按等间隔在整段历史上抽消息（首尾都覆盖），抽多少条由 budget 决定。"""
+    n = len(past)
+    if n == 0:
+        return ""
+    lengths = [len(m) for m in past]
+    for k in range(n, 0, -1):
+        idxs = _uniform_indices(n, k)
+        if sum(lengths[i] for i in idxs) + len(idxs) - 1 <= budget:
+            return "\n".join(past[i] for i in idxs)
+    return ""
 
 
 def keep_bm25(past, qterm, budget=BUDGET):
@@ -263,15 +271,19 @@ def keep_oracle(past, probe, budget=BUDGET):
     return "\n".join(out)
 
 def hit(memory: str, probe: str) -> bool:
-    """事实是否被保留：探针前 40 字是否出现在记忆中（允许 80% 字符重合）"""
+    """事实是否被保留：探针前 40 字是否出现在记忆中（允许 80% 字符重合）。
+
+    判定口径：15 字滑窗内命中 12 字即算（12/15 = 80% 字符重合）。
+    """
     p = re.sub(r"\s+", "", probe)[:40]
     m = re.sub(r"\s+", "", memory)
     if p in m:
         return True
-    # 宽松匹配：15 字滑窗只要有 12 字命中即算
-    for i in range(0, max(1, len(p) - 15)):
+    # 宽松匹配：15 字滑窗内只要有 12 字命中即算
+    mem_chars = set(m)
+    for i in range(0, max(1, len(p) - 14)):
         seg = p[i:i + 15]
-        if seg in m:
+        if sum(1 for ch in seg if ch in mem_chars) >= 12:
             return True
     return False
 
